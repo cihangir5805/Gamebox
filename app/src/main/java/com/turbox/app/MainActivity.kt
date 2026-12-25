@@ -3,11 +3,11 @@ package com.turbox.app
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -23,7 +23,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import rikka.shizuku.Shizuku
+import java.io.File
+import java.util.Locale
 
 private val Bg = Color(0xFF080D18)
 private val Panel = Color(0xFF141F32)
@@ -38,11 +41,13 @@ class MainActivity : ComponentActivity() {
         if (requestCode == SHIZUKU_REQUEST_CODE) refreshShizukuState()
     }
     private val binderListener = Shizuku.OnBinderReceivedListener { refreshShizukuState() }
+    private val binderDeadListener = Shizuku.OnBinderDeadListener { refreshShizukuState() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Shizuku.addRequestPermissionResultListener(permissionListener)
         Shizuku.addBinderReceivedListenerSticky(binderListener)
+        Shizuku.addBinderDeadListener(binderDeadListener)
         refreshShizukuState()
         setContent { TurboXApp(this, shizukuState.value, shizukuUid.value, ::requestShizukuPermission) }
     }
@@ -53,8 +58,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        try {
+            if (Build.VERSION.SDK_INT >= 24) window.setSustainedPerformanceMode(false)
+        } catch (_: Exception) { }
         Shizuku.removeRequestPermissionResultListener(permissionListener)
         Shizuku.removeBinderReceivedListener(binderListener)
+        Shizuku.removeBinderDeadListener(binderDeadListener)
         super.onDestroy()
     }
 
@@ -66,6 +75,8 @@ class MainActivity : ComponentActivity() {
             }
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 refreshShizukuState()
+            } else if (Shizuku.shouldShowRequestPermissionRationale()) {
+                shizukuState.value = "İzin reddedilmiş; Shizuku içinden kontrol et"
             } else {
                 Shizuku.requestPermission(SHIZUKU_REQUEST_CODE)
             }
@@ -82,7 +93,11 @@ class MainActivity : ComponentActivity() {
             } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 val uid = Shizuku.getUid()
                 shizukuUid.value = uid
-                shizukuState.value = if (uid == 0) "Bağlı · Root" else "Bağlı · ADB"
+                shizukuState.value = when (uid) {
+                    0 -> "Bağlı · Root"
+                    2000 -> "Bağlı · ADB"
+                    else -> "Bağlı · UID $uid"
+                }
             } else {
                 shizukuUid.value = null
                 shizukuState.value = "Servis açık · izin bekleniyor"
@@ -98,12 +113,22 @@ class MainActivity : ComponentActivity() {
 private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int?, onShizukuRequest: () -> Unit) {
     var before by remember { mutableStateOf("") }
     var after by remember { mutableStateOf("") }
+    val power = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val sustainedSupported = remember { Build.VERSION.SDK_INT >= 24 && power.isSustainedPerformanceModeSupported }
     var sustained by remember { mutableStateOf(false) }
+    var telemetry by remember { mutableStateOf(readFrequencyTelemetry()) }
     val memory = remember { readMemory(activity) }
     val batteryTemp = remember { readBatteryTemperature(activity) }
     val thermal = remember { readThermalStatus(activity) }
     val refresh = remember { activity.windowManager.defaultDisplay.refreshRate.toInt().toString() }
     val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.ifBlank { "Bilinmiyor" } else "Android tarafından sunulmuyor"
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            telemetry = readFrequencyTelemetry()
+            delay(3000)
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Bg, surface = Panel, onPrimary = Bg)) {
         Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -119,26 +144,34 @@ private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int
                 InfoLine("Ekran yenileme", "$refresh Hz")
             }
             InfoCard("Sürdürülebilir performans") {
-                Text("Android'in desteklediği sürekli performans isteği. Cihaz desteklemiyorsa etkisi olmayabilir; frekansları zorlamaz.", color = Muted, fontSize = 13.sp)
+                Text(if (sustainedSupported) "Cihaz bu Android performans isteğini destekliyor." else "Bu cihaz Android sürekli performans isteğini desteklemiyor.", color = Muted, fontSize = 13.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(if (sustained) "Mod açık" else "Mod kapalı", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Switch(checked = sustained, onCheckedChange = { enabled ->
-                        sustained = enabled
-                        if (Build.VERSION.SDK_INT >= 24) activity.window.setSustainedPerformanceMode(enabled)
-                        else sustained = false
-                    })
+                    Switch(
+                        checked = sustained,
+                        enabled = sustainedSupported,
+                        onCheckedChange = { enabled ->
+                            try {
+                                activity.window.setSustainedPerformanceMode(enabled)
+                                sustained = enabled
+                            } catch (_: Exception) {
+                                sustained = false
+                            }
+                        }
+                    )
                 }
+                Text("Bu mod daha yüksek tepe FPS garantisi vermez; uzun süreli performansın daha tutarlı olmasını hedefler.", color = Muted, fontSize = 12.sp)
             }
             InfoCard("Shizuku / Root bağlantısı") {
                 InfoLine("Bağlantı", shizukuStatus)
                 InfoLine("Yetki kimliği", shizukuUid?.toString() ?: "—")
                 Button(onClick = onShizukuRequest, modifier = Modifier.fillMaxWidth()) { Text("Shizuku iznini kontrol et / iste") }
-                Text("Shizuku, ADB veya root yetkisiyle çalışabilir. ADB yetkisi root değildir. TurboX bu sürümde bağlantı ve yetki durumunu kontrol eder; ayrıcalıklı CPU/GPU komutu çalıştırmaz.", color = Muted, fontSize = 12.sp)
+                Text("UID 0 root, UID 2000 ADB anlamına gelir. Bu sürüm bağlantı ve izin durumunu doğrular; ayrıcalıklı ayar komutu çalıştırmaz.", color = Muted, fontSize = 12.sp)
             }
-            InfoCard("CPU / GPU") {
-                InfoLine("CPU modeli", soc)
-                InfoLine("GPU frekansı", "Bu cihazda henüz okunmuyor")
-                Text("Üreticiye özel arayüz doğrulanmadan frekans değişikliği yapılmaz. Isı korumaları devre dışı bırakılmaz.", color = Muted, fontSize = 12.sp)
+            InfoCard("CPU / GPU telemetrisi") {
+                InfoLine("CPU frekansı", telemetry.cpu)
+                InfoLine("GPU frekansı", telemetry.gpu)
+                Text("Yalnızca cihazın uygulamaya okunabilir olarak sunduğu bilgiler gösterilir. Okunamayan değerler tahmin edilmez.", color = Muted, fontSize = 12.sp)
             }
             InfoCard("FPS karşılaştırması") {
                 Text("Aynı oyun, aynı grafik ayarı ve benzer sıcaklıkta ölçtüğün değerleri gir.", color = Muted, fontSize = 13.sp)
@@ -146,14 +179,41 @@ private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int
                 OutlinedTextField(value = after, onValueChange = { after = it.filter(Char::isDigit).take(3) }, label = { Text("Sonraki FPS") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 val delta = (after.toIntOrNull() ?: 0) - (before.toIntOrNull() ?: 0)
                 if (before.isNotBlank() && after.isNotBlank()) Text("Fark: ${if (delta > 0) "+" else ""}$delta FPS", color = if (delta > 0) Cyan else Color.White, fontWeight = FontWeight.Bold)
-                Text("Manuel test kaydıdır; otomatik oyun FPS ölçümü henüz eklenmedi.", color = Muted, fontSize = 12.sp)
+                Text("Bu manuel testtir. Android, başka bir oyunun gerçek FPS bilgisini her cihazda üçüncü taraf uygulamalara açmaz; bu nedenle sahte otomatik FPS değeri göstermiyoruz.", color = Muted, fontSize = 12.sp)
             }
             InfoCard("Güvenlik") {
-                Text("TurboX aşırı hız aşırtma yapmaz. Isı yükselmesi, kararsızlık ve pil tüketimi performansı düşürebilir. Her cihazda CPU/GPU kontrolü mümkün değildir.", color = Muted, fontSize = 13.sp)
+                Text("TurboX frekans sınırlarını zorlamaz ve termal korumayı kapatmaz. CPU/GPU ayarı yalnızca üreticinin güvenli, belgelenmiş arayüzü doğrulanırsa eklenebilir.", color = Muted, fontSize = 13.sp)
             }
-            Text("TurboX 0.3.0 · Android 8.0+", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("TurboX 0.4.0 · Android 8.0+", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
+}
+
+private data class FrequencyTelemetry(val cpu: String, val gpu: String)
+
+private fun readFrequencyTelemetry(): FrequencyTelemetry {
+    val cpuPaths = listOf(
+        "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq",
+        "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq"
+    )
+    val cpu = cpuPaths.firstNotNullOfOrNull { path ->
+        try {
+            val value = File(path).takeIf { it.canRead() }?.readText()?.trim()?.toLongOrNull()
+            if (value != null && value > 0) String.format(Locale.US, "%.0f MHz", value / 1000.0) else null
+        } catch (_: Exception) { null }
+    } ?: "Erişilemiyor"
+    val gpuPaths = listOf(
+        "/sys/class/kgsl/kgsl-3d0/gpuclk",
+        "/sys/class/devfreq/gpu/cur_freq",
+        "/sys/devices/platform/gpu/devfreq/gpu/cur_freq"
+    )
+    val gpu = gpuPaths.firstNotNullOfOrNull { path ->
+        try {
+            val value = File(path).takeIf { it.canRead() }?.readText()?.trim()?.toLongOrNull()
+            if (value != null && value > 0) String.format(Locale.US, "%.0f MHz", value / 1_000_000.0) else null
+        } catch (_: Exception) { null }
+    } ?: "Erişilemiyor"
+    return FrequencyTelemetry(cpu, gpu)
 }
 
 @Composable
@@ -184,7 +244,7 @@ private fun readMemory(context: Context): String {
 private fun readBatteryTemperature(context: Context): String {
     val battery = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
     val raw = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
-    return if (raw > 0) "%.1f °C".format(raw / 10f) else "Bilinmiyor"
+    return if (raw > 0) "%.1f °C".format(Locale.US, raw / 10f) else "Bilinmiyor"
 }
 
 private fun readThermalStatus(context: Context): String {
