@@ -43,7 +43,7 @@ private fun TurboXApp(activity: Activity) {
     val memory = remember { readMemory(activity) }
     val batteryTemp = remember { readBatteryTemperature(activity) }
     val thermal = remember { readThermalStatus(activity) }
-    val refresh = remember { activity.display?.refreshRate?.toInt()?.toString() ?: "Bilinmiyor" }
+    val refresh = remember { activity.windowManager.defaultDisplay.refreshRate.toInt().toString() }
     val rootDetected = remember { listOf("/system/bin/su", "/system/xbin/su", "/sbin/su").any { File(it).exists() } }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Bg, surface = Panel, onPrimary = Bg)) {
