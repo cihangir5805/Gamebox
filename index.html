@@ -36,7 +36,7 @@ h1{font-size:25px;margin:0 0 8px}p{line-height:1.5;color:#dceefa}
 <body>
 <main class="desktop" aria-label="GameBox masaüstü">
  <div class="icon" tabindex="0" onclick="openWin('games')"><span class="glyph">🎮</span><span>Oyunlar</span></div>
- <div class="icon" tabindex="0" onclick="openWin('arcade')"><span class="glyph">🕹️</span><span>Tarayıcı Oyunu</span></div>
+ <div class="icon" tabindex="0" onclick="openWin('arcade')"><span class="glyph">🕹️</span><span>Mini Arena</span></div><div class="icon" tabindex="0" onclick="location.href='football.html'"><span class="glyph">⚽</span><span>Mini Futbol</span></div>
  <div class="icon" tabindex="0" onclick="openWin('pc')"><span class="glyph">💻</span><span>Bu Bilgisayar</span></div>
  <div class="icon" tabindex="0" onclick="openWin('about')"><span class="glyph">📘</span><span>GameBox Hakkında</span></div>
 </main>
@@ -51,7 +51,7 @@ function openWin(which){document.getElementById('startmenu').style.display='none
 const pages={
 games:['Oyun Kütüphanesi',`<h1>Oyun Kütüphanesi</h1><p>GameBox oyun arşivi. Tarayıcıda çalıştığı doğrulanmış oyunları buradan açabilirsin.</p><div class="cards">
 <div class="card"><div class="emoji">🟢</div><h3>GameBox Mini Arena</h3><p>Hemen tarayıcıda oynanabilen küçük bir refleks oyunu.</p><button class="btn" onclick="openWin('arcade')">Oyna</button></div>
-<div class="card"><div class="emoji">⚽</div><h3>PES 2013</h3><p>Tarayıcı sürümü henüz eklenmedi. Oyun dosyası ve web uyumluluğu gerekiyor.</p><span class="muted">Hazırlanıyor</span></div>
+<div class="card"><div class="emoji">⚽</div><h3>GameBox Mini Futbol</h3><p>Tarayıcıda oynanabilen mini penaltı oyunu.</p><a class="btn" href="football.html">Oyna</a></div><div class="card"><div class="emoji">⚽</div><h3>PES 2013</h3><p>Tarayıcı sürümü henüz eklenmedi. Oyun dosyası ve web uyumluluğu gerekiyor.</p><span class="muted">Hazırlanıyor</span></div>
 <div class="card"><div class="emoji">🏎️</div><h3>Need for Speed</h3><p>Serinin oyunları telif sahibinin izni ve uyumlu web sürümüyle eklenebilir.</p><a class="btn" href="https://www.ea.com/games/need-for-speed" target="_blank" rel="noopener">EA Resmî Sitesi</a></div>
 <div class="card"><div class="emoji">🔫</div><h3>Counter-Strike 1.6</h3><p>Tarayıcı sürümü henüz hazır değil. Android APK'sı doğrudan Chrome'da açılamaz.</p><span class="muted">Hazırlanıyor</span></div>
 <div class="card"><div class="emoji">🏆</div><h3>Company Simulator</h3><p>Oyunun mevcut Android sürümünü itch.io sayfanda bulabilirsin.</p><a class="btn" href="https://cihangir-cetindag.itch.io/sirket-simlatoru" target="_blank" rel="noopener">Oyun sayfası</a></div>
