@@ -2,18 +2,17 @@
 
 Native Android Studio project. Open the repository root in Android Studio and allow Gradle sync.
 
-## Version 0.3.0
-- Compose dashboard: memory, battery temperature, thermal status, display refresh rate and SoC model where exposed
-- Shizuku API/provider dependency and permission/binder status integration
-- Distinguishes Shizuku ADB UID (2000) from root UID (0)
-- Android sustained-performance request toggle (OEM support and effect vary)
+## Current version: 0.4.0
+- Compose dashboard: memory, battery temperature, thermal status, refresh rate and SoC model
+- Shizuku binder/permission status, distinguishing root UID 0 from ADB UID 2000
+- Checks whether the device supports sustained performance mode before offering the toggle
+- Best-effort read-only CPU/GPU frequency telemetry from common exposed sysfs paths
 - Manual before/after FPS comparison
 
-## Not implemented yet
-- Automatic in-game FPS capture
-- Device-specific GPU telemetry
-- Device-specific CPU/GPU tuning
+## Not implemented
+- Automatic FPS capture inside third-party games (not exposed consistently to ordinary apps)
+- CPU/GPU tuning or overclocking; requires verified vendor-specific supported controls
 
-TurboX does not write arbitrary values to kernel interfaces, overclock hardware, or disable thermal protections. Shizuku integration currently checks connection and permission only; it does not run privileged tuning commands. The sustained-performance API asks Android/OEM for a more consistent performance level and does not guarantee higher peak FPS.
+No arbitrary kernel writes and no disabling thermal protection. Shizuku currently handles connection/permission state only. Sustained mode is a consistency hint, not a peak-FPS boost guarantee.
 
 Minimum Android: 8.0 (API 26). Target SDK: 35.
