@@ -3,6 +3,22 @@ package com.turbox.app
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.widget.TextView
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
@@ -49,7 +65,7 @@ class MainActivity : ComponentActivity() {
         Shizuku.addBinderReceivedListenerSticky(binderListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
         refreshShizukuState()
-        setContent { TurboXApp(this, shizukuState.value, shizukuUid.value, ::requestShizukuPermission) }
+        setContent { TurboXApp(this, shizukuState.value, shizukuUid.value, ::requestShizukuPermission, ::startFpsOverlay) }
     }
 
     override fun onResume() {
@@ -65,6 +81,15 @@ class MainActivity : ComponentActivity() {
         Shizuku.removeBinderReceivedListener(binderListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         super.onDestroy()
+    }
+
+    private fun startFpsOverlay() {
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            return
+        }
+        val serviceIntent = Intent(this, FpsOverlayService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
     }
 
     private fun requestShizukuPermission() {
@@ -110,7 +135,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int?, onShizukuRequest: () -> Unit) {
+private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int?, onShizukuRequest: () -> Unit, onOverlayStart: () -> Unit) {
     var before by remember { mutableStateOf("") }
     var after by remember { mutableStateOf("") }
     val power = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -168,6 +193,11 @@ private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int
                 Button(onClick = onShizukuRequest, modifier = Modifier.fillMaxWidth()) { Text("Shizuku iznini kontrol et / iste") }
                 Text("UID 0 root, UID 2000 ADB anlamına gelir. Bu sürüm bağlantı ve izin durumunu doğrular; ayrıcalıklı ayar komutu çalıştırmaz.", color = Muted, fontSize = 12.sp)
             }
+            InfoCard("Canlı oyun göstergesi") {
+                Text("Küçük pencere diğer uygulamaların üzerinde kalır. Tek dokunuşla kapatabilirsin.", color = Muted, fontSize = 13.sp)
+                Button(onClick = onOverlayStart, modifier = Modifier.fillMaxWidth()) { Text("Yüzen göstergeyi başlat") }
+                Text("Not: Pencere ekranın yenileme hızını canlı gösterir. Gerçek oyun FPS bilgisi Android tarafından açılmıyorsa FPS alanı — görünür; yenileme hızı FPS diye sunulmaz.", color = Muted, fontSize = 12.sp)
+            }
             InfoCard("CPU / GPU telemetrisi") {
                 InfoLine("CPU frekansı", telemetry.cpu)
                 InfoLine("GPU frekansı", telemetry.gpu)
@@ -184,9 +214,94 @@ private fun TurboXApp(activity: Activity, shizukuStatus: String, shizukuUid: Int
             InfoCard("Güvenlik") {
                 Text("TurboX frekans sınırlarını zorlamaz ve termal korumayı kapatmaz. CPU/GPU ayarı yalnızca üreticinin güvenli, belgelenmiş arayüzü doğrulanırsa eklenebilir.", color = Muted, fontSize = 13.sp)
             }
-            Text("TurboX 0.4.0 · Android 8.0+", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("TurboX 0.5.0 · Android 8.0+", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
+}
+
+/** Lightweight overlay: refresh rate is shown separately, never mislabeled as game FPS. */
+class FpsOverlayService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var windowManager: WindowManager
+    private var overlay: TextView? = null
+    private var startX = 0
+    private var startY = 0
+    private var touchX = 0f
+    private var touchY = 0f
+    private val refreshTask = object : Runnable {
+        override fun run() {
+            val hz = try { windowManager.defaultDisplay.refreshRate.toInt() } catch (_: Exception) { 0 }
+            overlay?.text = "OYUN FPS: —\\nEKRAN: " + (if (hz > 0) "$hz Hz" else "—") + "\\nKapatmak için dokun"
+            handler.postDelayed(this, 2500L)
+        }
+    }
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, "TurboX yüzen gösterge", NotificationManager.IMPORTANCE_LOW)
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        val notification = builder.setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setContentTitle("TurboX göstergesi açık")
+            .setContentText("Kapatmak için ekrandaki yüzen pencereye dokun.")
+            .setOngoing(true).build()
+        startForeground(NOTIFICATION_ID, notification)
+        showOverlay()
+    }
+    private fun showOverlay() {
+        val view = TextView(this).apply {
+            text = "OYUN FPS: —\\nEKRAN: ölçülüyor\\nKapatmak için dokun"
+            textSize = 12f
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(14, 10, 14, 10)
+            background = GradientDrawable().apply {
+                setColor(android.graphics.Color.argb(225, 12, 24, 42))
+                cornerRadius = 22f
+                setStroke(2, android.graphics.Color.rgb(67, 226, 211))
+            }
+            setOnTouchListener { v, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = (v.layoutParams as WindowManager.LayoutParams).x
+                        startY = (v.layoutParams as WindowManager.LayoutParams).y
+                        touchX = event.rawX; touchY = event.rawY; true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val p = v.layoutParams as WindowManager.LayoutParams
+                        p.x = startX - (event.rawX - touchX).toInt()
+                        p.y = startY + (event.rawY - touchY).toInt()
+                        try { windowManager.updateViewLayout(v, p) } catch (_: Exception) { }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (kotlin.math.abs(event.rawX - touchX) < 8 && kotlin.math.abs(event.rawY - touchY) < 8) stopSelf()
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = 16; y = 140 }
+        try { windowManager.addView(view, params); overlay = view; handler.post(refreshTask) }
+        catch (_: Exception) { stopSelf() }
+    }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onDestroy() {
+        handler.removeCallbacks(refreshTask)
+        overlay?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
+        overlay = null
+        stopForeground(true)
+        super.onDestroy()
+    }
+    override fun onBind(intent: Intent?): IBinder? = null
+    companion object { private const val CHANNEL_ID = "turbox_overlay"; private const val NOTIFICATION_ID = 42 }
 }
 
 private data class FrequencyTelemetry(val cpu: String, val gpu: String)
