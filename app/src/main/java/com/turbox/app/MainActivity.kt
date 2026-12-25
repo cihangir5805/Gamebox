@@ -231,7 +231,7 @@ class FpsOverlayService : Service() {
     private val refreshTask = object : Runnable {
         override fun run() {
             val hz = try { windowManager.defaultDisplay.refreshRate.toInt() } catch (_: Exception) { 0 }
-            overlay?.text = "OYUN FPS: —\\nEKRAN: " + (if (hz > 0) "$hz Hz" else "—") + "\\nKapatmak için dokun"
+            overlay?.text = "OYUN FPS: —\nEKRAN: " + (if (hz > 0) "$hz Hz" else "—") + "\nKapatmak için dokun"
             handler.postDelayed(this, 2500L)
         }
     }
@@ -252,7 +252,7 @@ class FpsOverlayService : Service() {
     }
     private fun showOverlay() {
         val view = TextView(this).apply {
-            text = "OYUN FPS: —\\nEKRAN: ölçülüyor\\nKapatmak için dokun"
+            text = "OYUN FPS: —\nEKRAN: ölçülüyor\nKapatmak için dokun"
             textSize = 12f
             setTextColor(android.graphics.Color.WHITE)
             setPadding(14, 10, 14, 10)
