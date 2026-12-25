@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameBox — Oyun dünyan</title>
+<meta name="description" content="GameBox: tarayıcı oyunları ve oyun arşivi.">
+<style>
+:root{--glass:rgba(18,35,58,.82);--line:rgba(255,255,255,.24);--blue:#1678c8}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;font-family:Segoe UI,Arial,sans-serif;color:#fff;overflow:hidden}
+body{background:linear-gradient(135deg,#092b48 0%,#087b9a 48%,#72b8c4 100%);background-attachment:fixed}
+body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 70% 25%,#b6f2ff55,transparent 38%),radial-gradient(ellipse at 15% 85%,#164a9c88,transparent 45%);pointer-events:none}
+.desktop{position:relative;height:calc(100% - 48px);padding:18px;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;gap:14px}
+.icon{width:88px;min-height:88px;text-align:center;padding:8px 4px;border:1px solid transparent;border-radius:5px;cursor:pointer;text-shadow:1px 2px 3px #000;user-select:none}
+.icon:hover,.icon:focus{background:#b9e8ff38;border-color:#d8f5ff88;outline:none}
+.glyph{font-size:35px;display:block;margin-bottom:5px}.icon span:last-child{font-size:13px}
+.taskbar{position:fixed;bottom:0;left:0;right:0;height:48px;background:linear-gradient(#294e6bcf,#071b32ed);border-top:1px solid #b7e7ff88;display:flex;align-items:center;padding:4px 9px;gap:10px;backdrop-filter:blur(14px);z-index:20}
+.start{height:38px;width:48px;border-radius:20px;border:1px solid #baf2ff;background:radial-gradient(circle at 35% 25%,#8df4ff,#1681c4 55%,#063d79);font-size:23px;cursor:pointer;box-shadow:0 0 12px #6be5ff88}
+.tasktitle{font-weight:600;font-size:14px}.clock{margin-left:auto;text-align:right;font-size:12px;line-height:1.3}
+.panel{position:fixed;display:none;background:linear-gradient(145deg,#173b5bee,#081a2beF);border:1px solid #b6e7ff88;box-shadow:0 12px 40px #00101dcc;backdrop-filter:blur(18px);border-radius:9px;z-index:30}
+.startmenu{left:8px;bottom:54px;width:min(340px,calc(100vw - 16px));padding:15px}
+.startmenu h2{margin:0 0 12px;font-size:19px}.menuitem{padding:10px;border-radius:5px;cursor:pointer}.menuitem:hover{background:#ffffff20}
+.window{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 24px));height:min(520px,calc(100vh - 80px));overflow:hidden}
+.winhead{height:43px;background:linear-gradient(90deg,#176ba2,#12324f);display:flex;align-items:center;padding:0 12px;font-weight:600;border-bottom:1px solid #ffffff33}
+.close{margin-left:auto;border:0;border-radius:4px;background:#b83232;color:#fff;padding:5px 12px;cursor:pointer}
+.winbody{height:calc(100% - 43px);padding:17px;overflow:auto;background:#102a40eF}
+h1{font-size:25px;margin:0 0 8px}p{line-height:1.5;color:#dceefa}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.card{padding:14px;border:1px solid #8dc9ec66;border-radius:9px;background:#ffffff10}
+.card .emoji{font-size:30px}.card h3{margin:7px 0}.card p{font-size:13px;margin:5px 0 12px}
+.btn{display:inline-block;padding:8px 12px;border-radius:6px;background:#147fc1;color:#fff;text-decoration:none;border:0;cursor:pointer;font-weight:600}.muted{opacity:.7;font-size:12px}
+#gameCanvas{display:block;width:100%;max-width:520px;height:300px;margin:10px auto;background:#071b2d;border:1px solid #8ccfff;border-radius:8px;touch-action:manipulation}
+.gamecontrols{text-align:center;display:flex;justify-content:center;gap:10px}
+@media(max-width:600px){.desktop{padding:10px;gap:7px}.icon{width:76px;min-height:78px}.glyph{font-size:30px}.tasktitle{font-size:12px}.winbody{padding:12px}.window{height:calc(100vh - 70px);top:8px;transform:translateX(-50%)}}
+</style>
+</head>
+<body>
+<main class="desktop" aria-label="GameBox masaüstü">
+ <div class="icon" tabindex="0" onclick="openWin('games')"><span class="glyph">🎮</span><span>Oyunlar</span></div>
+ <div class="icon" tabindex="0" onclick="openWin('arcade')"><span class="glyph">🕹️</span><span>Tarayıcı Oyunu</span></div>
+ <div class="icon" tabindex="0" onclick="openWin('pc')"><span class="glyph">💻</span><span>Bu Bilgisayar</span></div>
+ <div class="icon" tabindex="0" onclick="openWin('about')"><span class="glyph">📘</span><span>GameBox Hakkında</span></div>
+</main>
+<section class="panel startmenu" id="startmenu"><h2>🎮 GameBox</h2><div class="menuitem" onclick="openWin('games')">🗂️ Oyun kütüphanesi</div><div class="menuitem" onclick="openWin('arcade')">🕹️ Tarayıcıda oyna</div><div class="menuitem" onclick="openWin('about')">ℹ️ Hakkında</div></section>
+<section class="panel window" id="window"><header class="winhead"><span id="wintitle">GameBox</span><button class="close" onclick="closeWin()">Kapat ✕</button></header><div class="winbody" id="winbody"></div></section>
+<footer class="taskbar"><button class="start" aria-label="Başlat" onclick="toggleStart()">⊞</button><span class="tasktitle">GameBox</span><div class="clock" id="clock"></div></footer>
+<script>
+const win=document.getElementById('window'),body=document.getElementById('winbody'),title=document.getElementById('wintitle');
+function toggleStart(){const m=document.getElementById('startmenu');m.style.display=m.style.display==='block'?'none':'block'}
+function closeWin(){win.style.display='none'}
+function openWin(which){document.getElementById('startmenu').style.display='none';win.style.display='block';
+const pages={
+games:['Oyun Kütüphanesi',`<h1>Oyun Kütüphanesi</h1><p>GameBox oyun arşivi. Tarayıcıda çalıştığı doğrulanmış oyunları buradan açabilirsin.</p><div class="cards">
+<div class="card"><div class="emoji">🟢</div><h3>GameBox Mini Arena</h3><p>Hemen tarayıcıda oynanabilen küçük bir refleks oyunu.</p><button class="btn" onclick="openWin('arcade')">Oyna</button></div>
+<div class="card"><div class="emoji">⚽</div><h3>PES 2013</h3><p>Tarayıcı sürümü henüz eklenmedi. Oyun dosyası ve web uyumluluğu gerekiyor.</p><span class="muted">Hazırlanıyor</span></div>
+<div class="card"><div class="emoji">🏎️</div><h3>Need for Speed</h3><p>Serinin oyunları telif sahibinin izni ve uyumlu web sürümüyle eklenebilir.</p><a class="btn" href="https://www.ea.com/games/need-for-speed" target="_blank" rel="noopener">EA Resmî Sitesi</a></div>
+<div class="card"><div class="emoji">🔫</div><h3>Counter-Strike 1.6</h3><p>Tarayıcı sürümü henüz hazır değil. Android APK'sı doğrudan Chrome'da açılamaz.</p><span class="muted">Hazırlanıyor</span></div>
+<div class="card"><div class="emoji">🏆</div><h3>Company Simulator</h3><p>Oyunun mevcut Android sürümünü itch.io sayfanda bulabilirsin.</p><a class="btn" href="https://cihangir-cetindag.itch.io/sirket-simlatoru" target="_blank" rel="noopener">Oyun sayfası</a></div>
+<div class="card"><div class="emoji">🚗</div><h3>GTA Vice City</h3><p>Tarayıcı sürümü bulunmuyor. İzinsiz oyun dosyası dağıtımı yapılmaz.</p><span class="muted">Arşiv planında</span></div>
+</div>`],
+arcade:['Mini Arena',`<h1>Mini Arena</h1><p>Hareket eden hedefe dokun veya tıkla. 30 saniyede en yüksek puanı yap!</p><div>Skor: <b id="score">0</b> · Süre: <b id="time">30</b></div><canvas id="gameCanvas" width="520" height="300" aria-label="Hedef oyunu"></canvas><div class="gamecontrols"><button class="btn" onclick="startGame()">Yeniden başlat</button></div><p class="muted">Bilgisayarda fareyle, telefonda ekrana dokunarak oyna.</p>`],
+pc:['Bu Bilgisayar',`<h1>Bu Bilgisayar</h1><div class="cards"><div class="card">📁 <b>Oyunlar</b><p>Oyun kütüphanesini aç.</p><button class="btn" onclick="openWin('games')">Aç</button></div><div class="card">🌐 <b>İnternet</b><p>GameBox tarayıcı üzerinden çalışır.</p></div></div>`],
+about:['GameBox Hakkında',`<h1>GameBox'a hoş geldin!</h1><p>GameBox, tarayıcıdan açılan oyun masaüstü ve oyun kütüphanesi projesidir. Oyunların her biri gerçekten web uyumlu hâle getirildikçe burada oynanabilir olacaktır.</p><p><b>Önemli:</b> APK ve Windows EXE dosyaları normalde doğrudan Chrome içinde çalışmaz. Bu nedenle henüz web sürümü olmayan oyunlar oynanabilir gibi gösterilmez.</p><p class="muted">GameBox • İlk sürüm</p>`]};
+title.textContent=pages[which][0];body.innerHTML=pages[which][1];if(which==='arcade')startGame()}
+let timer=null,score=0,remaining=30,target={x:260,y:150,r:22},running=false;
+function startGame(){clearInterval(timer);const c=document.getElementById('gameCanvas');if(!c)return;const ctx=c.getContext('2d');score=0;remaining=30;running=true;document.getElementById('score').textContent=score;document.getElementById('time').textContent=remaining;
+function draw(){ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='#0b2d48';ctx.fillRect(0,0,c.width,c.height);ctx.beginPath();ctx.arc(target.x,target.y,target.r,0,Math.PI*2);ctx.fillStyle='#55e0bd';ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#d5fff5';ctx.stroke();ctx.fillStyle='#fff';ctx.font='16px Segoe UI';ctx.fillText('Hedefe dokun!',15,25)}
+function move(){target.x=35+Math.random()*(c.width-70);target.y=45+Math.random()*(c.height-80);draw()}
+c.onclick=e=>{if(!running)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*c.width/r.width,y=(e.clientY-r.top)*c.height/r.height;if(Math.hypot(x-target.x,y-target.y)<target.r+8){score++;document.getElementById('score').textContent=score;move()}};
+draw();timer=setInterval(()=>{remaining--;document.getElementById('time').textContent=remaining;if(remaining<=0){running=false;clearInterval(timer);draw();ctx.fillStyle='#fff';ctx.font='bold 25px Segoe UI';ctx.fillText('Süre bitti! Skor: '+score,120,160)}},1000)}
+function tick(){const d=new Date();document.getElementById('clock').innerHTML=d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+'<br>'+d.toLocaleDateString('tr-TR');}tick();setInterval(tick,1000);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWin();if(e.key==='Enter'&&document.activeElement.classList.contains('icon'))document.activeElement.click()});
+</script>
+</body></html>
