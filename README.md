@@ -1,22 +1,23 @@
 # TurboX
 
-TurboX is an Android performance-helper project. The GitHub Pages site is the project overview; the native Android app source is in `android/`.
+TurboX is an Android performance-helper project. The GitHub Pages site is the project overview; the native Android Studio app source is in the repository root and `app/`.
 
-## Current starter features
-- Compose-based dark TurboX dashboard
-- Available memory information
-- Battery temperature (when Android exposes it)
-- Android thermal status
-- Screen refresh-rate information (not game FPS)
+## Version 0.2.0
+- Native Kotlin + Jetpack Compose Android app
+- Available memory, battery temperature, thermal status and display refresh-rate information
+- Basic root-binary presence check (not proof of granted root)
+- Manual before/after FPS comparison
 
-## Important limitations
-- This starter does not overclock CPU/GPU, modify game files, inject graphics into games, or claim a guaranteed FPS increase.
-- Third-party apps cannot read exact FPS for every game/device.
-- Root and Shizuku are documented as future integration targets; this starter does not request either permission or run privileged commands.
-- CPU performance controls must be added only where the device manufacturer exposes a supported interface.
+## Not implemented yet
+- Automatic in-game FPS capture
+- Shizuku permission/session integration
+- Root-authorized CPU/GPU tuning
+- Device-specific frequency/thermal interface detection
 
-## Open the Android app
-Open the `android/` directory in Android Studio, install the Android SDK 35, sync Gradle, then run the app on a test device. Build and test on a spare/test device before everyday use.
+CPU/GPU tuning must remain device-specific, reversible, and within manufacturer-supported limits. TurboX does not write arbitrary values to kernel interfaces or disable thermal protections. No FPS gain is guaranteed.
+
+## Build
+Open the repository root in Android Studio, install Android SDK 35, sync Gradle, then run on a test device. This source update has not yet been built or tested on a physical phone.
 
 ## Website
 GitHub Pages serves the root `index.html`.
